@@ -6,27 +6,21 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
     public function up(): void
-{
-    Schema::create('penyalurs', function (Blueprint $table) {
-        $table->id();
-        $table->string('nama_lembaga');
-        $table->string('bidang');
-        $table->text('alamat');
-        $table->string('kontak');
-        $table->string('image')->nullable();
-        $table->timestamps();
-    });
-}
+    {
+        Schema::create('penyalurs', function (Blueprint $table) {
+            $table->id();
+            $table->string('nama_lembaga');
+            $table->string('bidang');
+            $table->text('alamat');
+            $table->string('kontak');
+            $table->string('image')->nullable();
+            $table->timestamps();
+        });
+    }
 
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
     {
-        Schema::dropIfExists('penyalurs_tabel');
+        Schema::dropIfExists('penyalurs');
     }
 };

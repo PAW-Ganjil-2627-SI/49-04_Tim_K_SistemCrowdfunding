@@ -25,18 +25,35 @@ class AuthController extends Controller
         if (Auth::attempt($credentials)) {
             $request->session()->regenerate();
 
-            if (Auth::user()->role === 'admin') {
-                return redirect()->route('admin.dashboard')
-                    ->with('success', 'Berhasil login sebagai Admin!');
+            $redirectTo = $this->safeRedirect(
+                $request->input('return_to'),
+                $request
+            );
+
+            if (!$redirectTo) {
+                $redirectTo = $this->safeRedirect(
+                    $request->session()->pull('url.intended'),
+                    $request
+                );
             }
 
-            return redirect()->route('home')
-                ->with('success', 'Berhasil login!');
+            if (!$redirectTo) {
+                $redirectTo = route('home');
+            }
+
+            $message = Auth::user()->role === 'admin'
+                ? 'Berhasil login sebagai Admin!'
+                : 'Berhasil login!';
+
+            return redirect()->to($redirectTo)
+                ->with('success', $message);
         }
 
-        return back()->withErrors([
-            'email' => 'Email atau password yang Anda masukkan salah.',
-        ])->onlyInput('email');
+        return back()
+            ->withErrors([
+                'email' => 'Email atau password yang Anda masukkan salah.',
+            ])
+            ->withInput($request->only('email'));
     }
 
     public function logout(Request $request)
@@ -50,12 +67,21 @@ class AuthController extends Controller
             ->with('success', 'Anda telah berhasil logout.');
     }
 
-    public function redirectToGoogle()
+    public function redirectToGoogle(Request $request)
     {
+        $redirectTo = $this->safeRedirect(
+            $request->query('return_to'),
+            $request
+        );
+
+        if ($redirectTo) {
+            $request->session()->put('url.intended', $redirectTo);
+        }
+
         return Socialite::driver('google')->redirect();
     }
 
-    public function handleGoogleCallback()
+    public function handleGoogleCallback(Request $request)
     {
         try {
             $googleUser = Socialite::driver('google')->user();
@@ -80,18 +106,59 @@ class AuthController extends Controller
             }
 
             Auth::login($user);
+            $request->session()->regenerate();
 
-            if ($user->role === 'admin') {
-                return redirect()->route('admin.dashboard')
-                    ->with('success', 'Berhasil login menggunakan Google!');
+            $redirectTo = $this->safeRedirect(
+                $request->session()->pull('url.intended'),
+                $request
+            );
+
+            if (!$redirectTo) {
+                $redirectTo = route('home');
             }
 
-            return redirect()->route('home')
-                ->with('success', 'Berhasil login menggunakan Google!');
+            $message = $user->role === 'admin'
+                ? 'Berhasil login sebagai Admin!'
+                : 'Berhasil login menggunakan Google!';
+
+            return redirect()->to($redirectTo)
+                ->with('success', $message);
 
         } catch (\Exception $e) {
-            return redirect('/')
+            return back()
                 ->with('error', 'Gagal login via Google: ' . $e->getMessage());
         }
+    }
+
+    private function safeRedirect($url, Request $request): ?string
+    {
+        if (!is_string($url) || $url === '' || str_contains($url, '\\')) {
+            return null;
+        }
+
+        $parts = parse_url($url);
+
+        if ($parts === false) {
+            return null;
+        }
+
+        if (isset($parts['host'])) {
+            if (
+                strtolower($parts['host']) !== strtolower($request->getHost())
+                || (isset($parts['port']) && $parts['port'] !== $request->getPort())
+            ) {
+                return null;
+            }
+        }
+
+        $path = $parts['path'] ?? '/';
+
+        if (!str_starts_with($path, '/') || str_starts_with($path, '//')) {
+            return null;
+        }
+
+        return $path
+            . (isset($parts['query']) ? '?' . $parts['query'] : '')
+            . (isset($parts['fragment']) ? '#' . $parts['fragment'] : '');
     }
 }

@@ -12,10 +12,36 @@ class RekeningController extends Controller
     {
         $search = trim((string) $request->query('search', ''));
 
-        $rekenings = Rekening::query()
-            ->when(!auth()->check() || auth()->user()->role !== 'admin', function ($query) {
-                $query->where('status', 'Aktif');
-            })
+        $isAdmin = auth()->check() && auth()->user()->role === 'admin';
+        $isDonatur = auth()->check() && auth()->user()->role === 'donatur';
+
+        // Atur rekening yang boleh dilihat berdasarkan role.
+        $visibleQuery = Rekening::query();
+
+        if ($isAdmin) {
+            // Admin dapat melihat semua rekening.
+        } elseif ($isDonatur) {
+            // Donatur melihat semua rekening aktif dan rekening nonaktif miliknya.
+            $visibleQuery->where(function ($query) {
+                $query->where('status', 'Aktif')
+                    ->orWhere('user_id', auth()->id());
+            });
+        } else {
+            // Pengunjung hanya melihat rekening aktif.
+            $visibleQuery->where('status', 'Aktif');
+        }
+
+        // Ringkasan berdasarkan rekening yang boleh dilihat.
+        $totalRekening = (clone $visibleQuery)->count();
+        $rekeningAktif = (clone $visibleQuery)
+            ->where('status', 'Aktif')
+            ->count();
+        $totalJenis = (clone $visibleQuery)
+            ->distinct('jenis_pembayaran')
+            ->count('jenis_pembayaran');
+
+        // Pencarian rekening.
+        $rekenings = (clone $visibleQuery)
             ->when($search, function ($query) use ($search) {
                 $query->where(function ($q) use ($search) {
                     $q->where('nama_bank', 'like', "%{$search}%")
@@ -26,15 +52,16 @@ class RekeningController extends Controller
             ->latest()
             ->get();
 
+        // Data rekening yang sedang diedit.
         $editing = null;
 
-        if (auth()->check() && auth()->user()->role === 'admin' && $request->filled('edit')) {
-            $editing = Rekening::find($request->integer('edit'));
-        }
+        if ($request->filled('edit')) {
+            $editing = Rekening::findOrFail($request->integer('edit'));
 
-        $totalRekening = Rekening::count();
-        $rekeningAktif = Rekening::where('status', 'Aktif')->count();
-        $totalJenis = Rekening::distinct('jenis_pembayaran')->count('jenis_pembayaran');
+            if (!$isAdmin && (!$isDonatur || $editing->user_id !== auth()->id())) {
+                abort(403, 'Anda tidak memiliki izin untuk mengedit rekening ini.');
+            }
+        }
 
         return view('rekening.index', compact(
             'rekenings',
@@ -48,7 +75,22 @@ class RekeningController extends Controller
 
     public function store(Request $request)
     {
-        Rekening::create($this->validatedData($request));
+        $isAdmin = auth()->user()->role === 'admin';
+
+        $data = $this->validatedData($request, $isAdmin);
+
+        if ($isAdmin) {
+            // Rekening yang dibuat Admin tidak memiliki pemilik Donatur.
+            $data['user_id'] = null;
+        } else {
+            // Rekening Donatur otomatis terhubung dengan akun yang login.
+            $data['user_id'] = auth()->id();
+
+            // Donatur tidak dapat menentukan status sendiri.
+            $data['status'] = 'Aktif';
+        }
+
+        Rekening::create($data);
 
         return redirect()->route('rekening.index')
             ->with('success', 'Rekening berhasil ditambahkan.');
@@ -56,7 +98,21 @@ class RekeningController extends Controller
 
     public function update(Request $request, Rekening $rekening)
     {
-        $rekening->update($this->validatedData($request));
+        $isAdmin = auth()->user()->role === 'admin';
+
+        // Donatur hanya boleh mengubah rekening miliknya sendiri.
+        if (!$isAdmin && $rekening->user_id !== auth()->id()) {
+            abort(403, 'Anda tidak memiliki izin untuk mengubah rekening ini.');
+        }
+
+        $data = $this->validatedData($request, $isAdmin);
+
+        if (!$isAdmin) {
+            // Status dan pemilik tidak boleh diubah oleh Donatur.
+            unset($data['status']);
+        }
+
+        $rekening->update($data);
 
         return redirect()->route('rekening.index')
             ->with('success', 'Data rekening berhasil diperbarui.');
@@ -64,22 +120,38 @@ class RekeningController extends Controller
 
     public function destroy(Rekening $rekening)
     {
+        $isAdmin = auth()->user()->role === 'admin';
+
+        // Donatur hanya boleh menghapus rekening miliknya sendiri.
+        if (!$isAdmin && $rekening->user_id !== auth()->id()) {
+            abort(403, 'Anda tidak memiliki izin untuk menghapus rekening ini.');
+        }
+
         $rekening->delete();
 
         return redirect()->route('rekening.index')
             ->with('success', 'Rekening berhasil dihapus.');
     }
 
-    private function validatedData(Request $request): array
+    private function validatedData(Request $request, bool $isAdmin): array
     {
-        return $request->validate([
+        $rules = [
             'nama_bank' => ['required', 'string', 'max:60'],
             'jenis_pembayaran' => ['required', Rule::in(['Bank', 'E-Wallet'])],
             'nomor_rekening' => ['required', 'string', 'max:30'],
             'pemilik' => ['required', 'string', 'max:120'],
             'logo' => ['required', 'string', 'max:10'],
-            'status' => ['required', Rule::in(['Aktif', 'Nonaktif'])],
-        ], [
+        ];
+
+        // Hanya Admin yang boleh menentukan status rekening.
+        if ($isAdmin) {
+            $rules['status'] = [
+                'required',
+                Rule::in(['Aktif', 'Nonaktif']),
+            ];
+        }
+
+        return $request->validate($rules, [
             'required' => ':attribute wajib diisi.',
             'max' => ':attribute maksimal :max karakter.',
             'jenis_pembayaran.in' => 'Jenis pembayaran tidak valid.',
@@ -90,6 +162,7 @@ class RekeningController extends Controller
             'nomor_rekening' => 'nomor rekening',
             'pemilik' => 'nama pemilik',
             'logo' => 'logo/inisial',
+            'status' => 'status rekening',
         ]);
     }
 }

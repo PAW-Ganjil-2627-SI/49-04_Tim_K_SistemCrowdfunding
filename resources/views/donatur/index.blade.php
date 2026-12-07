@@ -1,62 +1,152 @@
-<!DOCTYPE html>
-<html lang="id">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Data Donatur</title>
+@extends('layouts.app')
 
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="{{ asset('css/donatur.css') }}">
-</head>
+@section('title', 'Daftar Donatur - Peduli Sosial')
 
-<body>
+@section('css')
+<style>
+    .donatur-page {
+        padding-top: 35px;
+        padding-bottom: 50px;
+    }
 
-    <nav class="navbar navbar-expand-lg navbar-dark bg-dark sticky-top">
-        <div class="container-fluid">
-            <a class="navbar-brand fw-bold" href="{{ route('admin.dashboard') }}">
-                <img src="{{ asset('Peduli_Sosial.png') }}" alt="Logo" height="42">
-            </a>
+    .donatur-page .page-title {
+        font-size: 28px;
+        font-weight: 700;
+        color: #212529;
+        margin-bottom: 8px;
+    }
+
+    .donatur-page .page-description {
+        color: #6c757d;
+        margin-bottom: 25px;
+    }
+
+    .donatur-page .donatur-card {
+        background: #fff;
+        border: 1px solid #e9ecef;
+        border-radius: 14px;
+        padding: 25px;
+        box-shadow: 0 3px 12px rgba(0, 0, 0, 0.04);
+    }
+
+    .donatur-page .table {
+        margin-bottom: 0;
+        vertical-align: middle;
+    }
+
+    .donatur-page .table thead th {
+        background: #f1f5f9;
+        color: #343a40;
+        font-weight: 600;
+        white-space: nowrap;
+        padding: 14px;
+    }
+
+    .donatur-page .table tbody td {
+        padding: 13px 14px;
+    }
+
+    .donatur-page .badge-public {
+        display: inline-block;
+        padding: 6px 12px;
+        border-radius: 20px;
+        background: #d1e7dd;
+        color: #0f5132;
+        font-size: 12px;
+        font-weight: 600;
+    }
+
+    .donatur-page .badge-anonim {
+        display: inline-block;
+        padding: 6px 12px;
+        border-radius: 20px;
+        background: #f8d7da;
+        color: #842029;
+        font-size: 12px;
+        font-weight: 600;
+    }
+
+    .donatur-page .action-buttons {
+        display: flex;
+        gap: 7px;
+        flex-wrap: wrap;
+    }
+
+    .donatur-page .empty-state {
+        padding: 35px 15px;
+        color: #6c757d;
+    }
+
+    @media (max-width: 768px) {
+        .donatur-page .donatur-card {
+            padding: 16px;
+        }
+
+        .donatur-page .page-title {
+            font-size: 23px;
+        }
+
+        .donatur-page .table {
+            font-size: 13px;
+        }
+    }
+</style>
+@endsection
+
+@section('content')
+<div class="container donatur-page">
+
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+        <div>
+            <h1 class="page-title">Daftar Donatur</h1>
+            <p class="page-description mb-0">
+                Kelola dan lihat seluruh data donatur Peduli Sosial.
+            </p>
         </div>
-    </nav>
 
-    <div class="container">
-        <div class="table-container">
+        <a href="{{ route('admin.donatur.create') }}" class="btn btn-primary fw-semibold">
+            <i class="fas fa-plus me-1"></i> Tambah Donatur
+        </a>
+    </div>
 
-            <div class="table-header">
-                <h2>Daftar Donatur</h2>
+    @if (session('success'))
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            <i class="fas fa-check-circle me-2"></i>
+            {{ session('success') }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    @endif
 
-                <a href="{{ route('admin.donatur.create') }}" class="btn btn-primary">
-                    + Tambah Donatur
-                </a>
-            </div>
+    <div class="donatur-card">
 
-            @if (session('success'))
-                <div class="alert alert-success">
-                    {{ session('success') }}
-                </div>
-            @endif
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+            <h5 class="fw-bold mb-0">Data Donatur</h5>
+            <span class="text-muted small">
+                Total data: {{ $donatur->count() }} donatur
+            </span>
+        </div>
 
-            <table class="table table-bordered">
+        <div class="table-responsive">
+            <table class="table table-bordered table-hover">
                 <thead>
                     <tr>
-                        <th>No</th>
+                        <th class="text-center">No</th>
                         <th>Nama</th>
                         <th>Kontak</th>
                         <th>Email</th>
-                        <th>Tampilkan</th>
-                        <th>Aksi</th>
+                        <th class="text-center">Tampilkan</th>
+                        <th class="text-center">Aksi</th>
                     </tr>
                 </thead>
 
                 <tbody>
                     @forelse ($donatur as $data)
                         <tr>
-                            <td>{{ $loop->iteration }}</td>
+                            <td class="text-center">{{ $loop->iteration }}</td>
                             <td>{{ $data->nama }}</td>
                             <td>{{ $data->kontak }}</td>
                             <td>{{ $data->email }}</td>
-                            <td>
+                            <td class="text-center">
                                 @if (strtolower($data->tampilkan) == 'ya')
                                     <span class="badge-public">Ya</span>
                                 @elseif (strtolower($data->tampilkan) == 'tidak')
@@ -66,49 +156,43 @@
                                 @endif
                             </td>
                             <td>
-                                <a href="{{ route('donatur.edit', $data->id) }}"
-                                    class="btn btn-edit">
-                                    Edit
-                                </a>
+                                <div class="action-buttons justify-content-center">
+                                    <a href="{{ route('donatur.edit', $data->id) }}"
+                                        class="btn btn-sm btn-warning">
+                                        <i class="fas fa-edit me-1"></i> Edit
+                                    </a>
 
-                                <form action="{{ route('donatur.destroy', $data->id) }}"
-                                    method="POST" style="display: inline;">
-                                    @csrf
-                                    @method('DELETE')
+                                    <form action="{{ route('donatur.destroy', $data->id) }}"
+                                        method="POST"
+                                        onsubmit="return confirm('Yakin ingin menghapus data ini?')">
+                                        @csrf
+                                        @method('DELETE')
 
-                                    <button type="submit" class="btn btn-delete"
-                                        onclick="return confirm('Yakin ingin menghapus data ini?')">
-                                        Hapus
-                                    </button>
-                                </form>
+                                        <button type="submit" class="btn btn-sm btn-danger">
+                                            <i class="fas fa-trash me-1"></i> Hapus
+                                        </button>
+                                    </form>
+                                </div>
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" class="text-center">
+                            <td colspan="6" class="text-center empty-state">
+                                <i class="fas fa-folder-open fa-2x mb-2 d-block"></i>
                                 Belum ada data donatur.
                             </td>
                         </tr>
                     @endforelse
                 </tbody>
             </table>
+        </div>
 
-            <a href="{{ route('admin.dashboard') }}" class="btn btn-primary">
-                Kembali ke Dashboard
+        <div class="mt-4">
+            <a href="{{ route('admin.dashboard') }}" class="btn btn-outline-secondary">
+                <i class="fas fa-arrow-left me-1"></i> Kembali ke Dashboard
             </a>
-
         </div>
+
     </div>
-
-    <footer class="bg-dark text-light pt-4 pb-3 mt-5 border-top border-warning border-3">
-        <div class="container text-center">
-            <small class="text-secondary">
-                Copyright © 2026 Peduli Sosial. All rights reserved.
-            </small>
-        </div>
-    </footer>
-
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-
-</body>
-</html>
+</div>
+@endsection

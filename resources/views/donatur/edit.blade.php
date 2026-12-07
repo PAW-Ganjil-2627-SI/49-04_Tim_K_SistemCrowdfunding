@@ -1,36 +1,102 @@
-<!DOCTYPE html>
-<html lang="id">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Edit Donatur</title>
+@extends('layouts.app')
 
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="{{ asset('css/donatur.css') }}">
-</head>
+@section('title', 'Edit Donatur - Peduli Sosial')
 
-<body>
+@section('css')
+<style>
+    .donatur-form-page {
+        padding: 35px 0 50px;
+    }
 
-    <nav class="navbar navbar-expand-lg navbar-dark bg-dark sticky-top">
-        <div class="container-fluid">
-            <a class="navbar-brand fw-bold" href="{{ url('/') }}">
-                <img src="{{ asset('Peduli_Sosial.png') }}" alt="Logo" height="42">
-            </a>
-        </div>
-    </nav>
+    .donatur-form-page .form-container {
+        width: 100%;
+        max-width: 650px;
+        margin: 0 auto;
+        padding: 32px;
+        background: #fff;
+        border: 1px solid #E8EDF5;
+        border-radius: 16px;
+        box-shadow: 0 8px 30px rgba(15, 23, 42, 0.05);
+    }
 
+    .donatur-form-page h2 {
+        color: #172554;
+        font-size: 23px;
+        font-weight: 700;
+        margin-bottom: 8px;
+    }
+
+    .donatur-form-page .form-description {
+        color: #64748B;
+        font-size: 14px;
+        margin-bottom: 28px;
+    }
+
+    .donatur-form-page .form-group {
+        margin-bottom: 22px;
+    }
+
+    .donatur-form-page .form-group label {
+        display: block;
+        margin-bottom: 8px;
+        color: #334155;
+        font-size: 14px;
+        font-weight: 600;
+    }
+
+    .donatur-form-page .form-group input,
+    .donatur-form-page .form-group select {
+        display: block;
+        width: 100%;
+        padding: 12px 14px;
+        border: 1px solid #CBD5E1;
+        border-radius: 8px;
+        background-color: #fff;
+        color: #334155;
+        font-family: inherit;
+        font-size: 14px;
+    }
+
+    .donatur-form-page .form-group input:focus,
+    .donatur-form-page .form-group select:focus {
+        outline: none;
+        border-color: #3B82F6;
+        box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
+    }
+
+    .donatur-form-page .form-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-top: 28px;
+    }
+
+    @media (max-width: 576px) {
+        .donatur-form-page {
+            padding: 22px 0 35px;
+        }
+
+        .donatur-form-page .form-container {
+            padding: 22px;
+        }
+    }
+</style>
+@endsection
+
+@section('content')
+<div class="donatur-form-page">
     <div class="container">
         <div class="form-container">
 
             <h2>Edit Donatur</h2>
+
             <p class="form-description">
                 Ubah informasi donatur sesuai kebutuhan.
             </p>
 
             @if ($errors->any())
                 <div class="alert alert-danger">
-                    <ul>
+                    <ul class="mb-0">
                         @foreach ($errors->all() as $error)
                             <li>{{ $error }}</li>
                         @endforeach
@@ -44,20 +110,35 @@
 
                 <div class="form-group">
                     <label for="nama">Nama Donatur</label>
-                    <input type="text" id="nama" name="nama"
-                        value="{{ old('nama', $donatur->nama) }}" required>
+                    <input
+                        type="text"
+                        id="nama"
+                        name="nama"
+                        value="{{ old('nama', $donatur->nama) }}"
+                        required
+                    >
                 </div>
 
                 <div class="form-group">
                     <label for="kontak">Nomor Kontak</label>
-                    <input type="text" id="kontak" name="kontak"
-                        value="{{ old('kontak', $donatur->kontak) }}" required>
+                    <input
+                        type="text"
+                        id="kontak"
+                        name="kontak"
+                        value="{{ old('kontak', $donatur->kontak) }}"
+                        required
+                    >
                 </div>
 
                 <div class="form-group">
                     <label for="email">Email</label>
-                    <input type="email" id="email" name="email"
-                        value="{{ old('email', $donatur->email) }}" required>
+                    <input
+                        type="email"
+                        id="email"
+                        name="email"
+                        value="{{ old('email', $donatur->email) }}"
+                        required
+                    >
                 </div>
 
                 <div class="form-group">
@@ -88,16 +169,5 @@
 
         </div>
     </div>
-
-    <footer class="bg-dark text-light pt-4 pb-3 mt-5 border-top border-warning border-3">
-        <div class="container text-center">
-            <small class="text-secondary">
-                Copyright © 2026 Peduli Sosial. All rights reserved.
-            </small>
-        </div>
-    </footer>
-
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-
-</body>
-</html>
+</div>
+@endsection

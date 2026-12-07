@@ -1,107 +1,485 @@
-<!DOCTYPE html>
-<html lang="id">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Bank & Rekening Donasi | DonasiPeduli</title>
-    <link rel="stylesheet" href="{{ asset('css/rekening.css') }}">
-    <style>
-        .alert{padding:12px 15px;border-radius:8px;margin-bottom:18px;background:#DCFCE7;color:#15803D;border:1px solid #BBF7D0}
-        .errors{padding:12px 15px;border-radius:8px;margin-bottom:18px;background:#FEF2F2;color:#B91C1C;border:1px solid #FECACA}
-        .btn-edit{border:1px solid #BFDBFE;background:#DBEAFE;color:#1D4ED8;border-radius:8px;padding:8px 10px;cursor:pointer;font-size:13px;font-weight:600;text-decoration:none;margin-right:5px}
-        .btn-delete-form{display:inline}
-        .empty{text-align:center;padding:28px;color:#64748B}
-        .form-hint{font-size:11px;color:#64748B;margin-top:6px}
-        .cancel-edit{font-size:12px;color:#64748B;margin-left:8px}
-    </style>
-</head>
-<body>
-<header class="navbar">
-  <div class="brand"><div class="brand-icon">♡</div><div><h2>DonasiPeduli</h2><p>Platform Donasi Sosial</p></div></div>
-  <nav><a href="{{ route('home') }}">Dashboard</a><a href="{{ route('home') }}">Campaign</a><a href="{{ route('rekening.index') }}" class="active">Bank & Rekening</a></nav>
-</header>
-<main class="container">
-  <section class="page-heading"><div><p class="breadcrumb">Dashboard / Master Data</p><h1>Bank & Rekening Donasi</h1><p class="description">Kelola informasi rekening bank dan e-wallet untuk menerima donasi secara transparan.</p></div><div class="heading-icon">🏦</div></section>
+@extends('layouts.app')
 
-  @if(session('success'))<div class="alert">{{ session('success') }}</div>@endif
-  @if($errors->any())<div class="errors"><strong>Periksa kembali data:</strong><ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif
+@section('title', 'Bank & Rekening Donasi')
 
-  <section class="summary">
-    <div class="summary-card"><div class="summary-icon blue">🏦</div><div><p>Total Rekening</p><h2>{{ $totalRekening }}</h2></div></div>
-    <div class="summary-card"><div class="summary-icon green">✓</div><div><p>Rekening Aktif</p><h2>{{ $rekeningAktif }}</h2></div></div>
-    <div class="summary-card"><div class="summary-icon purple">💳</div><div><p>Jenis Pembayaran</p><h2>{{ $totalJenis }}</h2></div></div>
-  </section>
+@section('content')
 
-  <section class="content-grid">
-    <div class="panel">
-      <div class="panel-heading"><div><h2>{{ $editing ? 'Edit Rekening' : 'Tambah Rekening' }}</h2><p>{{ $editing ? 'Perbarui informasi rekening tujuan donasi.' : 'Masukkan informasi rekening tujuan donasi.' }}</p></div><span class="heading-number">01</span></div>
-      <form method="POST" action="{{ $editing ? route('rekening.update', $editing) : route('rekening.store') }}">
-        @csrf @if($editing) @method('PUT') @endif
-        <label for="nama_bank">Nama Bank / E-Wallet</label>
-        <select id="nama_bank" name="nama_bank" required>
-            <option value="">Pilih bank atau e-wallet</option>
-            @foreach(['BCA','BRI','BNI','Mandiri','DANA','OVO','GoPay','ShopeePay'] as $bank)
-                <option value="{{ $bank }}" @selected(old('nama_bank', $editing->nama_bank ?? '') === $bank)>{{ $bank }}</option>
-            @endforeach
-        </select>
-        <label for="jenis_pembayaran">Jenis Pembayaran</label>
-        <select id="jenis_pembayaran" name="jenis_pembayaran" required>
-            <option value="Bank" @selected(old('jenis_pembayaran', $editing->jenis_pembayaran ?? 'Bank') === 'Bank')>Transfer Bank</option>
-            <option value="E-Wallet" @selected(old('jenis_pembayaran', $editing->jenis_pembayaran ?? '') === 'E-Wallet')>E-Wallet</option>
-        </select>
-        <label for="nomor_rekening">Nomor Rekening / Akun</label>
-        <input id="nomor_rekening" name="nomor_rekening" value="{{ old('nomor_rekening', $editing->nomor_rekening ?? '') }}" required maxlength="30" placeholder="Masukkan nomor rekening">
-        <label for="pemilik">Nama Pemilik Rekening</label>
-        <input id="pemilik" name="pemilik" value="{{ old('pemilik', $editing->pemilik ?? '') }}" required maxlength="120" placeholder="Contoh: Yayasan Donasi Peduli">
-        <label for="logo">Logo / Inisial</label>
-        <input id="logo" name="logo" value="{{ old('logo', $editing->logo ?? '') }}" required maxlength="10" placeholder="Contoh: BCA">
-        <label for="status">Status Rekening</label>
-        <select id="status" name="status">
-            <option value="Aktif" @selected(old('status', $editing->status ?? 'Aktif') === 'Aktif')>Aktif</option>
-            <option value="Nonaktif" @selected(old('status', $editing->status ?? '') === 'Nonaktif')>Nonaktif</option>
-        </select>
-        <div class="form-actions">
-            <a href="{{ route('rekening.index') }}" class="btn-reset" style="text-align:center;text-decoration:none;padding:12px;border-radius:8px">{{ $editing ? 'Batal' : 'Reset' }}</a>
-            <button type="submit" class="btn-primary">{{ $editing ? 'Simpan Perubahan' : '+ Simpan Rekening' }}</button>
+@php
+    $isAdmin = auth()->check() && auth()->user()->role === 'admin';
+    $isDonatur = auth()->check() && auth()->user()->role === 'donatur';
+
+    // Form hanya muncul jika diminta, sedang mengedit, atau ada error validasi.
+    $showForm = ($isAdmin || $isDonatur)
+        && (request()->boolean('tambah') || $editing || $errors->has('nama_bank')
+            || $errors->has('jenis_pembayaran')
+            || $errors->has('nomor_rekening')
+            || $errors->has('pemilik')
+            || $errors->has('logo')
+            || $errors->has('status'));
+@endphp
+
+<style>
+    .rekening-page {
+        padding-top: 35px;
+        padding-bottom: 45px;
+    }
+
+    .rekening-page .page-description {
+        color: #64748b;
+        font-size: 14px;
+    }
+
+    .rekening-page .summary-card {
+        border: 1px solid #e5e7eb;
+        border-radius: 12px;
+        transition: box-shadow .2s;
+    }
+
+    .rekening-page .summary-card:hover {
+        box-shadow: 0 4px 14px rgba(0,0,0,.07);
+    }
+
+    .rekening-page .summary-icon {
+        width: 48px;
+        height: 48px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 10px;
+        font-size: 22px;
+    }
+
+    .rekening-page .panel-card {
+        border: 1px solid #e5e7eb;
+        border-radius: 12px;
+        box-shadow: 0 2px 8px rgba(0,0,0,.03);
+    }
+
+    .rekening-page .panel-title {
+        color: #172554;
+        font-weight: 700;
+    }
+
+    .rekening-page .form-label {
+        font-weight: 600;
+        font-size: 14px;
+        color: #334155;
+    }
+
+    .rekening-page .form-control,
+    .rekening-page .form-select {
+        font-size: 14px;
+        padding: 10px 12px;
+    }
+
+    .rekening-page .bank-logo {
+        width: 38px;
+        height: 34px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 7px;
+        background: #dbeafe;
+        color: #1d4ed8;
+        font-size: 11px;
+        font-weight: 700;
+    }
+
+    .rekening-page .table th {
+        background: #f1f5f9;
+        color: #334155;
+        font-size: 13px;
+        white-space: nowrap;
+    }
+
+    .rekening-page .table td {
+        font-size: 14px;
+        vertical-align: middle;
+    }
+
+    .rekening-page .status-badge {
+        display: inline-block;
+        padding: 5px 10px;
+        border-radius: 20px;
+        font-size: 11px;
+        font-weight: 700;
+    }
+
+    .rekening-page .status-active {
+        background: #dcfce7;
+        color: #15803d;
+    }
+
+    .rekening-page .status-inactive {
+        background: #fee2e2;
+        color: #b91c1c;
+    }
+
+    .rekening-page .table-note {
+        color: #64748b;
+        font-size: 12px;
+    }
+</style>
+
+<div class="container rekening-page">
+
+    {{-- Judul Halaman --}}
+    <div class="mb-4">
+        <h3 class="fw-bold mb-2">Bank & Rekening Donasi</h3>
+        <p class="page-description mb-0">
+            Informasi rekening bank dan e-wallet untuk menerima donasi secara transparan.
+        </p>
+    </div>
+
+    {{-- Notifikasi --}}
+    @if(session('success'))
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            {{ session('success') }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         </div>
-      </form>
+    @endif
+
+    @if($errors->any() && !$errors->has('email') && !$errors->has('password'))
+        <div class="alert alert-danger" role="alert">
+            <strong>Periksa kembali data:</strong>
+            <ul class="mb-0 mt-2">
+                @foreach($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
+
+    {{-- Ringkasan --}}
+    <div class="row g-3 mb-4">
+
+        <div class="col-md-4">
+            <div class="card summary-card h-100">
+                <div class="card-body d-flex align-items-center gap-3">
+                    <div class="summary-icon bg-primary-subtle text-primary">🏦</div>
+                    <div>
+                        <p class="text-secondary mb-1">Total Rekening</p>
+                        <h4 class="fw-bold mb-0">{{ $totalRekening }}</h4>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card summary-card h-100">
+                <div class="card-body d-flex align-items-center gap-3">
+                    <div class="summary-icon bg-success-subtle text-success">✓</div>
+                    <div>
+                        <p class="text-secondary mb-1">Rekening Aktif</p>
+                        <h4 class="fw-bold mb-0">{{ $rekeningAktif }}</h4>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card summary-card h-100">
+                <div class="card-body d-flex align-items-center gap-3">
+                    <div class="summary-icon bg-info-subtle text-info">💳</div>
+                    <div>
+                        <p class="text-secondary mb-1">Jenis Pembayaran</p>
+                        <h4 class="fw-bold mb-0">{{ $totalJenis }}</h4>
+                    </div>
+                </div>
+            </div>
+        </div>
+
     </div>
 
-    <div class="panel">
-      <div class="panel-heading"><div><h2>Daftar Rekening</h2><p>Daftar rekening penerima donasi.</p></div></div>
-      <form class="search-box" method="GET" action="{{ route('rekening.index') }}">
-          <input type="search" name="search" value="{{ $search }}" placeholder="Cari bank atau pemilik rekening...">
-      </form>
-      <div class="table-wrapper">
-        <table>
-          <thead><tr><th>Bank</th><th>Nomor Rekening</th><th>Pemilik</th><th>Jenis</th><th>Status</th><th>Aksi</th></tr></thead>
-          <tbody>
-            @forelse($rekenings as $rekening)
-            <tr>
-              <td><div class="bank-info"><span class="bank-logo">{{ $rekening->logo }}</span><span>{{ $rekening->nama_bank }}</span></div></td>
-              <td>{{ $rekening->nomor_rekening }}</td>
-              <td>{{ $rekening->pemilik }}</td>
-              <td>{{ $rekening->jenis_pembayaran }}</td>
-              <td><span class="badge {{ $rekening->status === 'Aktif' ? 'active' : 'inactive' }}">{{ $rekening->status }}</span></td>
-              <td style="white-space:nowrap">
-                <a class="btn-edit" href="{{ route('rekening.index', ['edit' => $rekening->id]) }}">Edit</a>
-                <form class="btn-delete-form" method="POST" action="{{ route('rekening.destroy', $rekening) }}" onsubmit="return confirm('Yakin ingin menghapus rekening ini?')">
-                    @csrf
-                    @method('DELETE')
-                    <button class="btn-delete" type="submit">Hapus</button>
-                </form>
-              </td>
-            </tr>
-            @empty
-            <tr><td colspan="6" class="empty">Belum ada data rekening. Silakan tambahkan rekening baru.</td></tr>
-            @endforelse
-          </tbody>
-        </table>
-      </div>
-      <p class="table-note">* Data awal merupakan data contoh untuk keperluan tugas. Data baru tersimpan ke database aplikasi.</p>
+    {{-- Form dan Daftar Rekening --}}
+    <div class="row g-4 align-items-start">
+
+        {{-- Form Rekening --}}
+        @if($showForm)
+            <div class="col-lg-4">
+                <div class="card panel-card">
+                    <div class="card-body p-4">
+
+                        <div class="mb-4">
+                            <h5 class="panel-title mb-1">
+                                {{ $editing ? 'Edit Rekening' : 'Tambah Rekening' }}
+                            </h5>
+
+                            <p class="text-secondary small mb-0">
+                                {{ $editing
+                                    ? 'Perbarui informasi rekening tujuan donasi.'
+                                    : 'Masukkan informasi rekening tujuan donasi.' }}
+                            </p>
+
+                            @if($isDonatur)
+                                <div class="alert alert-info small mt-3 mb-0">
+                                    Rekening yang Anda daftarkan akan langsung berstatus Aktif.
+                                    Anda hanya dapat mengelola rekening milik sendiri.
+                                </div>
+                            @endif
+                        </div>
+
+                        <form method="POST"
+                              action="{{ $editing
+                                  ? route('rekening.update', $editing)
+                                  : route('rekening.store') }}">
+
+                            @csrf
+
+                            @if($editing)
+                                @method('PUT')
+                            @endif
+
+                            <div class="mb-3">
+                                <label for="nama_bank" class="form-label">
+                                    Nama Bank / E-Wallet
+                                </label>
+
+                                <select id="nama_bank" name="nama_bank"
+                                        class="form-select" required>
+                                    <option value="">Pilih bank atau e-wallet</option>
+
+                                    @foreach(['BCA','BRI','BNI','Mandiri','DANA','OVO','GoPay','ShopeePay'] as $bank)
+                                        <option value="{{ $bank }}"
+                                            @selected(old('nama_bank', $editing->nama_bank ?? '') === $bank)>
+                                            {{ $bank }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="jenis_pembayaran" class="form-label">
+                                    Jenis Pembayaran
+                                </label>
+
+                                <select id="jenis_pembayaran" name="jenis_pembayaran"
+                                        class="form-select" required>
+                                    <option value="Bank"
+                                        @selected(old('jenis_pembayaran', $editing->jenis_pembayaran ?? 'Bank') === 'Bank')>
+                                        Transfer Bank
+                                    </option>
+
+                                    <option value="E-Wallet"
+                                        @selected(old('jenis_pembayaran', $editing->jenis_pembayaran ?? '') === 'E-Wallet')>
+                                        E-Wallet
+                                    </option>
+                                </select>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="nomor_rekening" class="form-label">
+                                    Nomor Rekening / Akun
+                                </label>
+
+                                <input type="text" id="nomor_rekening"
+                                       name="nomor_rekening"
+                                       class="form-control"
+                                       value="{{ old('nomor_rekening', $editing->nomor_rekening ?? '') }}"
+                                       required maxlength="30"
+                                       placeholder="Masukkan nomor rekening">
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="pemilik" class="form-label">
+                                    Nama Pemilik Rekening
+                                </label>
+
+                                <input type="text" id="pemilik" name="pemilik"
+                                       class="form-control"
+                                       value="{{ old('pemilik', $editing->pemilik ?? '') }}"
+                                       required maxlength="120"
+                                       placeholder="Contoh: Yayasan Donasi Peduli">
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="logo" class="form-label">
+                                    Logo / Inisial
+                                </label>
+
+                                <input type="text" id="logo" name="logo"
+                                       class="form-control"
+                                       value="{{ old('logo', $editing->logo ?? '') }}"
+                                       required maxlength="10"
+                                       placeholder="Contoh: BCA">
+                            </div>
+
+                            {{-- Status hanya dapat diatur Admin --}}
+                            @if($isAdmin)
+                                <div class="mb-4">
+                                    <label for="status" class="form-label">
+                                        Status Rekening
+                                    </label>
+
+                                    <select id="status" name="status"
+                                            class="form-select" required>
+                                        <option value="Aktif"
+                                            @selected(old('status', $editing->status ?? 'Aktif') === 'Aktif')>
+                                            Aktif
+                                        </option>
+
+                                        <option value="Nonaktif"
+                                            @selected(old('status', $editing->status ?? '') === 'Nonaktif')>
+                                            Nonaktif
+                                        </option>
+                                    </select>
+                                </div>
+                            @endif
+
+                            <div class="d-flex gap-2">
+                                <a href="{{ route('rekening.index') }}"
+                                   class="btn btn-outline-secondary w-100">
+                                    Batal
+                                </a>
+
+                                <button type="submit" class="btn btn-primary w-100">
+                                    {{ $editing ? 'Simpan Perubahan' : 'Simpan Rekening' }}
+                                </button>
+                            </div>
+
+                        </form>
+                    </div>
+                </div>
+            </div>
+        @endif
+
+        {{-- Daftar Rekening --}}
+        <div class="{{ $showForm ? 'col-lg-8' : 'col-12' }}">
+            <div class="card panel-card">
+                <div class="card-body p-4">
+
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+                        <div>
+                            <h5 class="panel-title mb-1">Daftar Rekening</h5>
+                            <p class="text-secondary small mb-0">
+                                Daftar rekening penerima donasi.
+                            </p>
+                        </div>
+
+                        {{-- Tombol Tambah Rekening --}}
+                        <a href="{{ ($isAdmin || $isDonatur)
+                                ? route('rekening.index', ['tambah' => 1])
+                                : route('rekening.index', [
+                                    'login' => 1,
+                                    'return_to' => '/rekening?tambah=1'
+                                ]) }}"
+                           class="btn btn-primary">
+                            <i class="fas fa-plus me-1"></i>
+                            Tambah Rekening
+                        </a>
+                    </div>
+
+                    {{-- Pencarian --}}
+                    <form method="GET" action="{{ route('rekening.index') }}"
+                          class="mb-3">
+                        <div class="input-group">
+                            <input type="search" name="search"
+                                   class="form-control"
+                                   value="{{ $search }}"
+                                   placeholder="Cari bank atau pemilik rekening...">
+
+                            <button type="submit" class="btn btn-primary">
+                                Cari
+                            </button>
+                        </div>
+                    </form>
+
+                    {{-- Tabel --}}
+                    <div class="table-responsive">
+                        <table class="table table-bordered table-hover align-middle mb-0">
+
+                            <thead>
+                                <tr>
+                                    <th>Bank</th>
+                                    <th>Nomor Rekening</th>
+                                    <th>Pemilik</th>
+                                    <th>Jenis</th>
+                                    <th>Status</th>
+                                    @if($isAdmin || $isDonatur)
+                                        <th>Aksi</th>
+                                    @endif
+                                </tr>
+                            </thead>
+
+                            <tbody>
+                                @forelse($rekenings as $rekening)
+                                    <tr>
+                                        <td>
+                                            <div class="d-flex align-items-center gap-2">
+                                                <span class="bank-logo">
+                                                    {{ $rekening->logo }}
+                                                </span>
+
+                                                <span class="fw-semibold">
+                                                    {{ $rekening->nama_bank }}
+                                                </span>
+                                            </div>
+                                        </td>
+
+                                        <td>{{ $rekening->nomor_rekening }}</td>
+                                        <td>{{ $rekening->pemilik }}</td>
+                                        <td>{{ $rekening->jenis_pembayaran }}</td>
+
+                                        <td>
+                                            <span class="status-badge {{ $rekening->status === 'Aktif' ? 'status-active' : 'status-inactive' }}">
+                                                {{ $rekening->status }}
+                                            </span>
+                                        </td>
+
+                                        @if($isAdmin || $isDonatur)
+                                            <td>
+                                                @php
+                                                    $isOwner = $isDonatur && $rekening->user_id === auth()->id();
+                                                    $canManage = $isAdmin || $isOwner;
+                                                @endphp
+
+                                                @if($canManage)
+                                                    <div class="d-flex gap-1">
+                                                        <a href="{{ route('rekening.index', ['edit' => $rekening->id]) }}"
+                                                           class="btn btn-warning btn-sm">
+                                                            Edit
+                                                        </a>
+
+                                                        <form method="POST"
+                                                              action="{{ route('rekening.destroy', $rekening) }}"
+                                                              onsubmit="return confirm('Yakin ingin menghapus rekening ini?')">
+                                                            @csrf
+                                                            @method('DELETE')
+
+                                                            <button type="submit"
+                                                                    class="btn btn-danger btn-sm">
+                                                                Hapus
+                                                            </button>
+                                                        </form>
+                                                    </div>
+                                                @else
+                                                    <span class="text-secondary small">-</span>
+                                                @endif
+                                            </td>
+                                        @endif
+                                    </tr>
+                                @empty
+                                    <tr>
+                                        <td colspan="{{ ($isAdmin || $isDonatur) ? 6 : 5 }}"
+                                            class="text-center text-secondary py-4">
+                                            Belum ada data rekening.
+                                        </td>
+                                    </tr>
+                                @endforelse
+                            </tbody>
+
+                        </table>
+                    </div>
+
+                    <p class="table-note mt-3 mb-0">
+                        * Data rekening yang ditampilkan menyesuaikan hak akses pengguna.
+                    </p>
+
+                </div>
+            </div>
+        </div>
+
     </div>
-  </section>
-  <footer>© 2026 DonasiPeduli · Modul Bank & Rekening · Individu C</footer>
-</main>
-</body>
-</html>
+</div>
+
+@endsection

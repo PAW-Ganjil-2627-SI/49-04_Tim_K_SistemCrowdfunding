@@ -9,35 +9,40 @@ use App\Http\Controllers\RekeningController;
 use App\Http\Controllers\PenyalurController;
 
 // ==========================================
-// HOMEPAGE UTAMA - FADLAH
+// HOMEPAGE UTAMA
 // ==========================================
 Route::get('/', [HomeController::class, 'index'])->name('home');
 
 // ==========================================
-// REGISTRASI DAN LOGIN BERSAMA
+// REGISTRASI DAN LOGIN
 // ==========================================
-Route::post('/register-user', [HomeController::class, 'registerUser'])->name('register.user');
-Route::post('/login', [AuthController::class, 'login'])->name('login.post');
-Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+Route::post('/register-user', [HomeController::class, 'registerUser'])
+    ->name('register.user');
 
-// ==========================================
-// LOGIN GOOGLE
-// ==========================================
-Route::get('/auth/google', [AuthController::class, 'redirectToGoogle'])->name('auth.google');
-Route::get('/auth/google/callback', [AuthController::class, 'handleGoogleCallback'])->name('auth.google.callback');
+Route::post('/login', [AuthController::class, 'login'])
+    ->name('login.post');
 
-// HALAMAN LOGIN UNTUK MIDDLEWARE
+Route::post('/logout', [AuthController::class, 'logout'])
+    ->middleware('auth')
+    ->name('logout');
+
+Route::get('/auth/google', [AuthController::class, 'redirectToGoogle'])
+    ->name('auth.google');
+
+Route::get('/auth/google/callback', [AuthController::class, 'handleGoogleCallback'])
+    ->name('auth.google.callback');
+
 Route::get('/login', function () {
-    return redirect()->route('home');
+    return redirect()->route('home', ['login' => 1]);
 })->name('login');
 
 // ==========================================
-// FITUR PROGRAM BANTUAN - FADLAH
+// PROGRAM BANTUAN
 // ==========================================
 Route::resource('programs', ProgramBantuanController::class);
 
 // ==========================================
-// PENDAFTARAN DONATUR PUBLIK
+// PENDAFTARAN DONATUR - PUBLIK
 // ==========================================
 Route::get('/daftar-donatur', [DonaturController::class, 'createPublic'])
     ->name('donatur.public.create');
@@ -47,7 +52,13 @@ Route::post('/daftar-donatur', [DonaturController::class, 'storePublic'])
     ->name('donatur.public.store');
 
 // ==========================================
-// FITUR DONATUR - FAJRI
+// DAFTAR DONATUR - PUBLIK
+// ==========================================
+Route::get('/donatur', [DonaturController::class, 'index'])
+    ->name('donatur.index');
+
+// ==========================================
+// FITUR USER / DONATUR
 // ==========================================
 Route::middleware(['auth', 'role:donatur'])->group(function () {
 
@@ -65,6 +76,9 @@ Route::middleware(['auth', 'role:donatur'])->group(function () {
 
     Route::put('/donatur/update-own', [DonaturController::class, 'updateOwn'])
         ->name('donatur.update-own');
+
+    Route::delete('/donatur/delete-own', [DonaturController::class, 'destroyOwn'])
+        ->name('donatur.destroy-own');
 });
 
 // ==========================================
@@ -76,9 +90,7 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
         return view('admin.dashboard');
     })->name('admin.dashboard');
 
-    Route::get('/donatur', [DonaturController::class, 'index'])
-        ->name('donatur.index');
-
+    // Pengelolaan seluruh data Donatur
     Route::get('/admin/donatur/create', [DonaturController::class, 'createAdmin'])
         ->name('admin.donatur.create');
 
@@ -93,18 +105,22 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
 
     Route::delete('/donatur/{donatur}', [DonaturController::class, 'destroy'])
         ->name('donatur.destroy');
+
+    // Pengelolaan Lembaga
+    Route::resource('penyalurs', PenyalurController::class)
+        ->except(['index', 'show']);
 });
 
 // ==========================================
-// FITUR REKENING - TESYHA
+// BANK & REKENING - PUBLIK
 // ==========================================
-
-// Halaman rekening dapat dilihat pengunjung
 Route::get('/rekening', [RekeningController::class, 'index'])
     ->name('rekening.index');
 
-// Pengelolaan rekening hanya untuk admin
-Route::middleware(['auth', 'role:admin'])->group(function () {
+// ==========================================
+// BANK & REKENING - USER / DONATUR DAN ADMIN
+// ==========================================
+Route::middleware(['auth', 'role:donatur,admin'])->group(function () {
 
     Route::post('/rekening', [RekeningController::class, 'store'])
         ->name('rekening.store');
@@ -117,6 +133,7 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
 });
 
 // ==========================================
-// FITUR PENYALUR - CHERIL
+// LEMBAGA - PUBLIK
 // ==========================================
-Route::resource('penyalurs', PenyalurController::class);
+Route::resource('penyalurs', PenyalurController::class)
+    ->only(['index', 'show']);
